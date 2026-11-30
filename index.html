@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palabras al azar</title>
+<style>
+  :root { --bg: #fff; --fg: #111; --muted: #888; --line: #e5e5e5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111; --fg: #eee; --muted: #888; --line: #2a2a2a; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: 18px/1.4 system-ui, -apple-system, sans-serif;
+    max-width: 36rem; margin: 0 auto; padding: 1rem;
+    min-height: 100svh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  #menu { min-height: calc(100svh - 2rem); display: flex; flex-direction: column; justify-content: center; gap: .5rem; }
+  #menu button { padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; font-size: 1.25rem; }
+  #menu button:hover { border-color: var(--fg); }
+
+  nav { display: flex; justify-content: space-between; padding-bottom: .5rem; }
+  nav button { color: var(--muted); padding: .25rem .5rem; font-size: 1.25rem; }
+  nav button:hover { color: var(--fg); }
+
+  ol { list-style: none; }
+  li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+  li.more { cursor: pointer; }
+  li.more > span { text-decoration: underline dotted var(--muted); text-underline-offset: .2em; }
+  li small { display: none; color: var(--muted); font-size: .9rem; margin-top: .25rem; }
+  li.open small { display: block; }
+
+  #msg { color: var(--muted); text-align: center; margin-top: 40svh; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<p id="msg">…</p>
+
+<div id="menu" hidden>
+  <button data-n="5">5</button>
+  <button data-n="10">10</button>
+  <button data-n="20">20</button>
+  <button data-n="0">todas</button>
+</div>
+
+<div id="view" hidden>
+  <nav>
+    <button id="back" aria-label="Volver">←</button>
+    <button id="again" aria-label="Otra vez">↻</button>
+  </nav>
+  <ol id="list"></ol>
+</div>
+
+<script>
+const DOC = "https://docs.google.com/document/d/1xfkpu2ATVL7eU-iSkmMyGQTX7U7IEcEhm0R26bUvWek/export?format=txt";
+const $ = id => document.getElementById(id);
+let words = [], current = 0;
+
+// "12. paila (expresión colombiana…)" → { word: "paila", note: "expresión colombiana…" }
+function parse(text) {
+  return text.replace(/^﻿/, "").split(/\r?\n/)
+    .map(l => l.trim().replace(/^(\d+\.|[*•-])\s*/, ""))
+    .filter(Boolean)
+    .map(l => {
+      const m = l.match(/^(.+?)\s*\((.*?)\)?$/);
+      return m ? { word: m[1], note: m[2] } : { word: l, note: "" };
+    });
+}
+
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function show(n) {
+  current = n;
+  const pick = shuffle(words).slice(0, n || words.length);
+  $("list").replaceChildren(...pick.map(({ word, note }) => {
+    const li = document.createElement("li");
+    const span = document.createElement("span");
+    span.textContent = word;
+    li.append(span);
+    if (note) {
+      const small = document.createElement("small");
+      small.textContent = note;
+      li.append(small);
+      li.className = "more";
+      li.onclick = () => li.classList.toggle("open");
+    }
+    return li;
+  }));
+  $("menu").hidden = true;
+  $("view").hidden = false;
+  scrollTo(0, 0);
+}
+
+document.querySelectorAll("#menu button").forEach(b => b.onclick = () => show(+b.dataset.n));
+$("again").onclick = () => show(current);
+$("back").onclick = () => { $("view").hidden = true; $("menu").hidden = false; };
+
+fetch(DOC, { cache: "no-store" })
+  .then(r => { if (!r.ok) throw r; return r.text(); })
+  .then(t => { words = parse(t); $("msg").hidden = true; $("menu").hidden = false; })
+  .catch(() => { $("msg").textContent = "No se pudo cargar la lista."; });
+</script>
+</body>
+</html>
