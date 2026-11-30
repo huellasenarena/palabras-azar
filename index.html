@@ -5,26 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Palabras al azar</title>
 <style>
-  :root { --bg: #faf8f3; --fg: #111; --muted: #6f6a5e; --line: #e6e1d6; }
+  :root { --bg: #faf8f3; --fg: #111; --muted: #6f6a5e; --line: #e6e1d6; --card: #fff; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     background: var(--bg); color: var(--fg);
-    font: 19px/1.45 Georgia, "Times New Roman", serif;
+    font: 19px/1.4 Georgia, "Times New Roman", serif;
     max-width: 36rem; margin: 0 auto; padding: 1.5rem 1rem;
   }
-  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
 
-  #menu { display: flex; gap: .5rem; }
-  #menu button { flex: 1; padding: .6rem 0; border: 1px solid var(--line); border-radius: .4rem; }
-  #menu button:hover { border-color: var(--fg); }
-  #menu button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  #menu { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--fg); }
+  #menu button { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: .4rem; }
+  #menu button:hover { background: var(--line); }
+  #menu button.on { background: var(--fg); color: var(--bg); }
+  #menu svg { display: none; width: .9em; height: .9em; }
+  #menu button.on svg { display: block; }
 
-  ol { list-style: none; margin-top: 1rem; }
-  li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
-  li.more { cursor: pointer; }
-  li.more > span { text-decoration: underline dotted var(--muted); text-underline-offset: .2em; }
-  li small { display: none; color: var(--muted); font-size: .85rem; font-style: italic; margin-top: .25rem; }
+  #hint { color: var(--muted); font-size: .8rem; font-style: italic; text-align: center; margin-top: .5rem; }
+
+  ol { list-style: none; margin-top: 1rem; display: flex; flex-direction: column; gap: .6rem; }
+  li {
+    background: var(--card); border: 1px solid var(--line); border-radius: 4px;
+    padding: 1rem 1.1rem; animation: in .3s ease-out both;
+  }
+  li button { width: 100%; display: flex; justify-content: space-between; gap: .75rem; }
+  li button::after { content: "+"; color: var(--muted); }
+  li.open button::after { content: "−"; }
+  li small {
+    display: none; color: var(--muted); font-size: .8rem; font-style: italic;
+    margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--line);
+  }
   li.open small { display: block; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } }
 
   #msg { color: var(--muted); text-align: center; margin-top: 2rem; }
   [hidden] { display: none !important; }
@@ -38,12 +50,14 @@
   <button data-n="20">20</button>
   <button data-n="0">todas</button>
 </div>
+<p id="hint" hidden>toca otra vez para otras palabras</p>
 
 <p id="msg">…</p>
 <ol id="list"></ol>
 
 <script>
 const DOC = "https://docs.google.com/document/d/1xfkpu2ATVL7eU-iSkmMyGQTX7U7IEcEhm0R26bUvWek/export?format=txt";
+const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
 const $ = id => document.getElementById(id);
 let words = null;
 
@@ -69,26 +83,31 @@ function shuffle(a) {
 
 function show(n) {
   const pick = shuffle(words).slice(0, n || words.length);
-  $("list").replaceChildren(...pick.map(({ word, note }) => {
+  $("list").replaceChildren(...pick.map(({ word, note }, i) => {
     const li = document.createElement("li");
-    const span = document.createElement("span");
-    span.textContent = word;
-    li.append(span);
+    li.style.animationDelay = Math.min(i, 10) * 30 + "ms";
     if (note) {
+      const b = document.createElement("button");
+      b.textContent = word;
+      b.onclick = () => li.classList.toggle("open");
       const small = document.createElement("small");
       small.textContent = note;
-      li.append(small);
-      li.className = "more";
-      li.onclick = () => li.classList.toggle("open");
+      li.append(b, small);
+    } else {
+      li.textContent = word;
     }
     return li;
   }));
 }
 
-document.querySelectorAll("#menu button").forEach(b => b.onclick = () => {
-  if (!words) return;
-  document.querySelectorAll("#menu button").forEach(x => x.classList.toggle("on", x === b));
-  show(+b.dataset.n);
+document.querySelectorAll("#menu button").forEach(b => {
+  b.insertAdjacentHTML("beforeend", ICON);
+  b.onclick = () => {
+    if (!words) return;
+    document.querySelectorAll("#menu button").forEach(x => x.classList.toggle("on", x === b));
+    $("hint").hidden = false;
+    show(+b.dataset.n);
+  };
 });
 
 fetch(DOC, { cache: "no-store" })
