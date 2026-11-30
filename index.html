@@ -21,7 +21,10 @@
   #menu svg { display: none; width: .9em; height: .9em; }
   #menu button.on svg { display: block; }
 
-  #hint { color: var(--muted); font-size: .8rem; font-style: italic; text-align: center; margin-top: .5rem; }
+  #bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .25rem; color: var(--muted); font-size: .8rem; }
+  #bar > span { font-style: italic; }
+  #copy { min-height: 44px; display: flex; align-items: center; gap: .35rem; color: var(--fg); text-decoration: underline; text-underline-offset: .2em; }
+  #copy svg { width: 1.1em; height: 1.1em; }
 
   ol { list-style: none; margin-top: 1rem; display: flex; flex-direction: column; gap: .6rem; }
   li {
@@ -50,7 +53,10 @@
   <button data-n="20">20</button>
   <button data-n="0">todas</button>
 </div>
-<p id="hint" hidden>toca otra vez para otras palabras</p>
+<div id="bar" hidden>
+  <span>toca otra vez para otras palabras</span>
+  <button id="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span id="copyLabel">copiar lista</span></button>
+</div>
 
 <p id="msg">…</p>
 <ol id="list"></ol>
@@ -59,7 +65,7 @@
 const DOC = "https://docs.google.com/document/d/1xfkpu2ATVL7eU-iSkmMyGQTX7U7IEcEhm0R26bUvWek/export?format=txt";
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
 const $ = id => document.getElementById(id);
-let words = null;
+let words = null, shown = [];
 
 // "12. paila (expresión colombiana…)" → { word: "paila", note: "expresión colombiana…" }
 function parse(text) {
@@ -82,7 +88,7 @@ function shuffle(a) {
 }
 
 function show(n) {
-  const pick = shuffle(words).slice(0, n || words.length);
+  const pick = shown = shuffle(words).slice(0, n || words.length);
   $("list").replaceChildren(...pick.map(({ word, note }, i) => {
     const li = document.createElement("li");
     li.style.animationDelay = Math.min(i, 10) * 30 + "ms";
@@ -105,10 +111,27 @@ document.querySelectorAll("#menu button").forEach(b => {
   b.onclick = () => {
     if (!words) return;
     document.querySelectorAll("#menu button").forEach(x => x.classList.toggle("on", x === b));
-    $("hint").hidden = false;
+    $("bar").hidden = false;
     show(+b.dataset.n);
   };
 });
+
+// Copia las palabras en pantalla, una por línea: "• paila\n• camellar…"
+$("copy").onclick = async () => {
+  const text = shown.map(w => "• " + w.word).join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = document.createElement("textarea");
+    t.value = text;
+    document.body.append(t);
+    t.select();
+    document.execCommand("copy");
+    t.remove();
+  }
+  $("copyLabel").textContent = "¡copiado!";
+  setTimeout(() => $("copyLabel").textContent = "copiar lista", 1500);
+};
 
 fetch(DOC, { cache: "no-store" })
   .then(r => { if (!r.ok) throw r; return r.text(); })
