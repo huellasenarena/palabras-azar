@@ -5,61 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Palabras al azar</title>
 <style>
-  :root { --bg: #fff; --fg: #111; --muted: #888; --line: #e5e5e5; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #111; --fg: #eee; --muted: #888; --line: #2a2a2a; }
-  }
+  :root { --bg: #faf8f3; --fg: #111; --muted: #6f6a5e; --line: #e6e1d6; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     background: var(--bg); color: var(--fg);
-    font: 18px/1.4 system-ui, -apple-system, sans-serif;
-    max-width: 36rem; margin: 0 auto; padding: 1rem;
-    min-height: 100svh;
+    font: 19px/1.45 Georgia, "Times New Roman", serif;
+    max-width: 36rem; margin: 0 auto; padding: 1.5rem 1rem;
   }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
-  #menu { min-height: calc(100svh - 2rem); display: flex; flex-direction: column; justify-content: center; gap: .5rem; }
-  #menu button { padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; font-size: 1.25rem; }
+  #menu { display: flex; gap: .5rem; }
+  #menu button { flex: 1; padding: .6rem 0; border: 1px solid var(--line); border-radius: .4rem; }
   #menu button:hover { border-color: var(--fg); }
+  #menu button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 
-  nav { display: flex; justify-content: space-between; padding-bottom: .5rem; }
-  nav button { color: var(--muted); padding: .25rem .5rem; font-size: 1.25rem; }
-  nav button:hover { color: var(--fg); }
-
-  ol { list-style: none; }
+  ol { list-style: none; margin-top: 1rem; }
   li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
   li.more { cursor: pointer; }
   li.more > span { text-decoration: underline dotted var(--muted); text-underline-offset: .2em; }
-  li small { display: none; color: var(--muted); font-size: .9rem; margin-top: .25rem; }
+  li small { display: none; color: var(--muted); font-size: .85rem; font-style: italic; margin-top: .25rem; }
   li.open small { display: block; }
 
-  #msg { color: var(--muted); text-align: center; margin-top: 40svh; }
+  #msg { color: var(--muted); text-align: center; margin-top: 2rem; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 
-<p id="msg">…</p>
-
-<div id="menu" hidden>
+<div id="menu">
   <button data-n="5">5</button>
   <button data-n="10">10</button>
   <button data-n="20">20</button>
   <button data-n="0">todas</button>
 </div>
 
-<div id="view" hidden>
-  <nav>
-    <button id="back" aria-label="Volver">←</button>
-    <button id="again" aria-label="Otra vez">↻</button>
-  </nav>
-  <ol id="list"></ol>
-</div>
+<p id="msg">…</p>
+<ol id="list"></ol>
 
 <script>
 const DOC = "https://docs.google.com/document/d/1xfkpu2ATVL7eU-iSkmMyGQTX7U7IEcEhm0R26bUvWek/export?format=txt";
 const $ = id => document.getElementById(id);
-let words = [], current = 0;
+let words = null;
 
 // "12. paila (expresión colombiana…)" → { word: "paila", note: "expresión colombiana…" }
 function parse(text) {
@@ -82,7 +68,6 @@ function shuffle(a) {
 }
 
 function show(n) {
-  current = n;
   const pick = shuffle(words).slice(0, n || words.length);
   $("list").replaceChildren(...pick.map(({ word, note }) => {
     const li = document.createElement("li");
@@ -98,18 +83,17 @@ function show(n) {
     }
     return li;
   }));
-  $("menu").hidden = true;
-  $("view").hidden = false;
-  scrollTo(0, 0);
 }
 
-document.querySelectorAll("#menu button").forEach(b => b.onclick = () => show(+b.dataset.n));
-$("again").onclick = () => show(current);
-$("back").onclick = () => { $("view").hidden = true; $("menu").hidden = false; };
+document.querySelectorAll("#menu button").forEach(b => b.onclick = () => {
+  if (!words) return;
+  document.querySelectorAll("#menu button").forEach(x => x.classList.toggle("on", x === b));
+  show(+b.dataset.n);
+});
 
 fetch(DOC, { cache: "no-store" })
   .then(r => { if (!r.ok) throw r; return r.text(); })
-  .then(t => { words = parse(t); $("msg").hidden = true; $("menu").hidden = false; })
+  .then(t => { words = parse(t); $("msg").hidden = true; })
   .catch(() => { $("msg").textContent = "No se pudo cargar la lista."; });
 </script>
 </body>
